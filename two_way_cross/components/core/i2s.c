@@ -116,7 +116,7 @@ static void i2s_task_handler(void *args) {
 					s_i2s_cb.chan0->state == CHANNEL_STATUS_ENABLED &&
 					s_i2s_cb.chan1->state == CHANNEL_STATUS_ENABLED) {
 
-				// dsp_mono_downmix((int16_t *)data);
+				dsp_mono_downmix((int16_t *)data);
 
 				dsp_unpack_dac_stereo((int16_t *)data, fdata_l, fdata_r, len_bytes);
 				
@@ -131,13 +131,11 @@ static void i2s_task_handler(void *args) {
 				dsp_process_delay(&delay_wf_l, fdata_wf_pk_l, fdata_wf_pk_l_dly);
 				dsp_process_delay(&delay_wf_r, fdata_wf_pk_r, fdata_wf_pk_r_dly);
 				
-				// Tweeter without delay
-				// dsp_pack_dac_stereo(fdata_wf_pk_l, fdata_tw_l, (int16_t *)data_out_l);
 				dsp_pack_dac_stereo(fdata_wf_pk_l_dly, fdata_tw_l, (int16_t *)data_out_l);
-				// dsp_pack_dac_stereo(fdata_wf_pk_r, fdata_tw_r_dly, (int16_t *)data_out_r);
+				dsp_pack_dac_stereo(fdata_wf_pk_r_dly, fdata_tw_l, (int16_t *)data_out_r);
 				
 				// Use this pack function for play reference
-				dsp_pack_dac_stereo(fdata_r, fdata_r, (int16_t *)data_out_r);
+				// dsp_pack_dac_stereo(fdata_r, fdata_r, (int16_t *)data_out_r);
 				
 				bytes_writen_ch0 = 0;
 				bytes_writen_ch1 = 0;
