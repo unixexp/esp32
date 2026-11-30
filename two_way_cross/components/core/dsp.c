@@ -170,3 +170,29 @@ void dsp_process_biquad(const float *data_in, float *data_out, float *biquad_del
 	}
 }
 
+void dsp_delay_init(audio_delay_t *d, uint16_t delay_samples) {
+    memset(d->buffer, 0, sizeof(d->buffer));
+    d->write_idx = 0;
+    d->delay_samples = (delay_samples < MAX_DELAY_SAMPLES) ? delay_samples : (MAX_DELAY_SAMPLES - 1);
+}
+
+void dsp_process_delay(audio_delay_t *d, const float *in, float *out) {
+    for (size_t i = 0; i < MAX_SAMPLES; i++) {
+        // Save new sample
+        d->buffer[d->write_idx] = in[i];
+
+		// Calculate read index with offset
+        int read_idx = (int)d->write_idx - (int)d->delay_samples;
+        if (read_idx < 0) {
+            read_idx += MAX_DELAY_SAMPLES;
+        }
+
+        out[i] = d->buffer[read_idx];
+
+        // Move recording pointer around
+        d->write_idx++;
+        if (d->write_idx >= MAX_DELAY_SAMPLES) {
+            d->write_idx = 0;
+        }
+    }
+}
