@@ -40,13 +40,9 @@ static i2s_channel_t chan1 = {
 };
 
 static float fdata_l[MAX_SAMPLES], fdata_r[MAX_SAMPLES];
+
 static float fdata_wf_l[MAX_SAMPLES], fdata_tw_l[MAX_SAMPLES];
 static float fdata_wf_r[MAX_SAMPLES], fdata_tw_r[MAX_SAMPLES];
-
-static float fdata_wf_pk_l[MAX_SAMPLES], fdata_wf_pk_r[MAX_SAMPLES];
-
-static float fdata_wf_pk_l_dly[MAX_SAMPLES], fdata_wf_pk_r_dly[MAX_SAMPLES];
-static float fdata_tw_l_dly[MAX_SAMPLES], fdata_tw_r_dly[MAX_SAMPLES];
 
 static uint8_t data_out_l[MAX_SAMPLES * sizeof(int16_t) * 2];
 static uint8_t data_out_r[MAX_SAMPLES * sizeof(int16_t) * 2];
@@ -136,17 +132,17 @@ static void i2s_task_handler(void *args) {
 				dsp_process_fir(&fir_lpf_r, fdata_r, fdata_wf_r);
 				dsp_process_fir(&fir_hpf_r, fdata_r, fdata_tw_r);
 				
-				dsp_process_biquad(fdata_wf_l, fdata_wf_pk_l, biquad_delay_line_l, biquad_coeffs_wf);
-				dsp_process_biquad(fdata_wf_r, fdata_wf_pk_r, biquad_delay_line_r, biquad_coeffs_wf);
+				dsp_process_biquad(fdata_wf_l, fdata_wf_l, biquad_delay_line_l, biquad_coeffs_wf);
+				dsp_process_biquad(fdata_wf_r, fdata_wf_r, biquad_delay_line_r, biquad_coeffs_wf);
 				
-				dsp_process_delay(&delay_wf_l, fdata_wf_pk_l, fdata_wf_pk_l_dly);
-				dsp_process_delay(&delay_wf_r, fdata_wf_pk_r, fdata_wf_pk_r_dly);
+				dsp_process_delay(&delay_wf_l, fdata_wf_l, fdata_wf_l);
+				dsp_process_delay(&delay_wf_r, fdata_wf_r, fdata_wf_r);
 				
-				dsp_process_delay(&delay_tw_l, fdata_tw_l, fdata_tw_l_dly);
-				// dsp_process_delay(&delay_tw_r, fdata_tw_r, fdata_tw_r_dly);
+				dsp_process_delay(&delay_tw_l, fdata_tw_l, fdata_tw_l);
+				dsp_process_delay(&delay_tw_r, fdata_tw_r, fdata_tw_r);
 				
-				dsp_pack_dac_stereo(fdata_wf_pk_l_dly, fdata_tw_l, (int16_t *)data_out_l);
-				dsp_pack_dac_stereo(fdata_wf_pk_r_dly, fdata_tw_r, (int16_t *)data_out_r);
+				dsp_pack_dac_stereo(fdata_wf_l, fdata_tw_l, (int16_t *)data_out_l);
+				dsp_pack_dac_stereo(fdata_wf_r, fdata_tw_r, (int16_t *)data_out_r);
 				
 				// Use this pack function for play reference
 				// dsp_pack_dac_stereo(fdata_r, fdata_r, (int16_t *)data_out_r);
