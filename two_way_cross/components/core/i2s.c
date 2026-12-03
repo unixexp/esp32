@@ -13,6 +13,7 @@
 #include "freertos/task.h"
 #include "freertos/semphr.h"
 #include "freertos/ringbuf.h"
+#include "hal/i2s_types.h"
 #include "portmacro.h"
 #include "dsp.h"
 #include "fir_tables.h"
@@ -26,14 +27,16 @@ static i2s_channel_t chan0 = {
 	.num = 0,
 	.tx_handler = NULL,
 	.state = CHANNEL_STATUS_IDLE,
-	.pinout = I2S_CH0_PINOUT_PCM5102
+	.pinout = I2S_CH0_PINOUT_PCM5102,
+	.role = I2S_ROLE_MASTER
 };
 
 static i2s_channel_t chan1 = {
 	.num = 1,
 	.tx_handler = NULL,
 	.state = CHANNEL_STATUS_IDLE,
-	.pinout = I2S_CH1_PINOUT_PCM5102
+	.pinout = I2S_CH1_PINOUT_PCM5102,
+	.role = I2S_ROLE_SLAVE
 };
 
 static float fdata_l[MAX_SAMPLES], fdata_r[MAX_SAMPLES];
@@ -116,7 +119,7 @@ static void i2s_task_handler(void *args) {
 					s_i2s_cb.chan0->state == CHANNEL_STATUS_ENABLED &&
 					s_i2s_cb.chan1->state == CHANNEL_STATUS_ENABLED) {
 
-				dsp_mono_downmix((int16_t *)data);
+				// dsp_mono_downmix((int16_t *)data);
 
 				dsp_unpack_dac_stereo((int16_t *)data, fdata_l, fdata_r, len_bytes);
 				
@@ -132,7 +135,7 @@ static void i2s_task_handler(void *args) {
 				dsp_process_delay(&delay_wf_r, fdata_wf_pk_r, fdata_wf_pk_r_dly);
 				
 				dsp_pack_dac_stereo(fdata_wf_pk_l_dly, fdata_tw_l, (int16_t *)data_out_l);
-				dsp_pack_dac_stereo(fdata_wf_pk_r_dly, fdata_tw_l, (int16_t *)data_out_r);
+				dsp_pack_dac_stereo(fdata_wf_pk_r_dly, fdata_tw_r, (int16_t *)data_out_r);
 				
 				// Use this pack function for play reference
 				// dsp_pack_dac_stereo(fdata_r, fdata_r, (int16_t *)data_out_r);
@@ -168,8 +171,8 @@ void open_i2s(void) {
 }
 
 void close_i2s(void) {
-	stop_i2s_channel(s_i2s_cb.chan0);
-	stop_i2s_channel(s_i2s_cb.chan1);
+	stop_i2s_channel(s_i2s_cb.chan0); // Master
+	stop_i2s_channel(s_i2s_cb.chan1); // Slave
 	
 	if (s_i2s_cb.write_task_handle) {
 		vTaskDelete(s_i2s_cb.write_task_handle);
@@ -203,8 +206,9 @@ void close_i2s(void) {
 }
 
 void start_i2s(void) {
-	start_i2s_channel(s_i2s_cb.chan0);
-	start_i2s_channel(s_i2s_cb.chan1);
+	static uint8_t zero_buf[1024] = {0};
+	start_i2s_channel(s_i2s_cb.chan1, zero_buf, sizeof(zero_buf)); // Slave
+	start_i2s_channel(s_i2s_cb.chan0, zero_buf, sizeof(zero_buf)); // Master
 	
 	ESP_LOGI(I2S_LOG_TAG, "Mode changed: RINGBUFFER_MODE_PREFETCHING");
 	    s_i2s_cb.ring_buf_mode = RINGBUFFER_MODE_PREFETCHING;
@@ -254,7 +258,7 @@ void open_i2s_channel(i2s_channel_t *chan) {
         ESP_LOGW(I2S_LOG_TAG, "Channel %d already open, skipping initialization", chan->num);
         return;
     }
-	i2s_chan_config_t chan_cfg = I2S_CHANNEL_DEFAULT_CONFIG(chan->num, I2S_ROLE_MASTER);
+	i2s_chan_config_t chan_cfg = I2S_CHANNEL_DEFAULT_CONFIG(chan->num, chan->role);
     chan_cfg.auto_clear = true;
 	chan_cfg.dma_desc_num = 4;
 	chan_cfg.dma_frame_num = 512;
@@ -282,16 +286,26 @@ void open_i2s_channel(i2s_channel_t *chan) {
 	ESP_LOGI(I2S_LOG_TAG, "Channel %d changed state: CHANNEL_STATUS_OPENED", chan->num);
 }
 
-void start_i2s_channel(i2s_channel_t *chan) {
+void start_i2s_channel(i2s_channel_t *chan, uint8_t *zero_buf, size_t buf_size) {
 	if (chan->state != CHANNEL_STATUS_OPENED) {
 		ESP_LOGE(I2S_LOG_TAG, "%s TX channel wrong state: %d", __func__, chan->state);
 		return;
 	}
 	
-	ESP_ERROR_CHECK(i2s_channel_enable(chan->tx_handler));
-	ESP_LOGI(I2S_LOG_TAG, "Channel %d changed state: CHANNEL_STATUS_ENABLED", chan->num);
-	
-	chan->state = CHANNEL_STATUS_ENABLED;
+	size_t written;
+	esp_err_t ret = i2s_channel_preload_data(chan->tx_handler, zero_buf, buf_size, &written);
+	if (ret == ESP_OK) {
+		ret = i2s_channel_enable(chan->tx_handler);
+		if (ret == ESP_OK) {
+			chan->state = CHANNEL_STATUS_ENABLED;
+			ESP_LOGI(I2S_LOG_TAG, "Channel %d changed state: CHANNEL_STATUS_ENABLED", chan->num);
+		} else {
+			ESP_LOGE(I2S_LOG_TAG, "Cannot enable channel %d", chan->num);
+		}
+	} else {
+		ESP_LOGE(I2S_LOG_TAG, "Cannot fill channel %d by preload data: %d", chan->num, ret);
+	}
+
 }
 
 void stop_i2s_channel(i2s_channel_t *chan) {

@@ -27,8 +27,8 @@
 }
 
 #define I2S_CH1_PINOUT_PCM5102 { \
-	.bclk_pin = GPIO_NUM_27, \
-	.ws_pin = GPIO_NUM_14, \
+	.bclk_pin = GPIO_NUM_33, \
+	.ws_pin = GPIO_NUM_32, \
 	.dout_pin = GPIO_NUM_26, \
 }
 
@@ -55,6 +55,7 @@ typedef struct {
 	i2s_chan_handle_t tx_handler;
 	audio_sink_chan_st_t state;
 	i2s_channel_pinout_t pinout;
+	i2s_role_t role;
 } i2s_channel_t;
 
 typedef struct {
@@ -73,7 +74,7 @@ void stop_i2s(void);
 void update_i2s_config(esp_a2d_mcc_t *mcc);
 
 void open_i2s_channel(i2s_channel_t *chan);
-void start_i2s_channel(i2s_channel_t *chan);
+void start_i2s_channel(i2s_channel_t *chan, uint8_t *zero_buf, size_t buf_size);
 void stop_i2s_channel(i2s_channel_t *chan);
 void update_i2s_config(esp_a2d_mcc_t *mcc);
 size_t output_i2s_data(const uint8_t *data, size_t size);
