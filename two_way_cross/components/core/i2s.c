@@ -42,8 +42,12 @@ static i2s_channel_t chan1 = {
 static float fdata_l[MAX_SAMPLES], fdata_r[MAX_SAMPLES];
 static float fdata_wf_l[MAX_SAMPLES], fdata_tw_l[MAX_SAMPLES];
 static float fdata_wf_r[MAX_SAMPLES], fdata_tw_r[MAX_SAMPLES];
+
 static float fdata_wf_pk_l[MAX_SAMPLES], fdata_wf_pk_r[MAX_SAMPLES];
+
 static float fdata_wf_pk_l_dly[MAX_SAMPLES], fdata_wf_pk_r_dly[MAX_SAMPLES];
+static float fdata_tw_l_dly[MAX_SAMPLES], fdata_tw_r_dly[MAX_SAMPLES];
+
 static uint8_t data_out_l[MAX_SAMPLES * sizeof(int16_t) * 2];
 static uint8_t data_out_r[MAX_SAMPLES * sizeof(int16_t) * 2];
 
@@ -82,8 +86,12 @@ static void i2s_task_handler(void *args) {
 	dsp_init_biquad(44100.0f, 140.0f, 1.5f, -4.0f, biquad_coeffs_wf, biquad_delay_line_r);
 	
 	static audio_delay_t delay_wf_l, delay_wf_r;
-	dsp_delay_init(&delay_wf_l, 2);
+	dsp_delay_init(&delay_wf_l, 3); // Plus 1 (22uS) sample for ch0 to compensate delay between channels
 	dsp_delay_init(&delay_wf_r, 2);
+	
+	static audio_delay_t delay_tw_l, delay_tw_r;
+	dsp_delay_init(&delay_tw_l, 1); // Plus 1 (22uS) sample for ch0 to compensate delay between channels
+	dsp_delay_init(&delay_tw_r, 0);
 	
 	// Variables to logging delta time between I2S writes
 	uint32_t dbg_iter = 0;
@@ -133,6 +141,9 @@ static void i2s_task_handler(void *args) {
 				
 				dsp_process_delay(&delay_wf_l, fdata_wf_pk_l, fdata_wf_pk_l_dly);
 				dsp_process_delay(&delay_wf_r, fdata_wf_pk_r, fdata_wf_pk_r_dly);
+				
+				dsp_process_delay(&delay_tw_l, fdata_tw_l, fdata_tw_l_dly);
+				// dsp_process_delay(&delay_tw_r, fdata_tw_r, fdata_tw_r_dly);
 				
 				dsp_pack_dac_stereo(fdata_wf_pk_l_dly, fdata_tw_l, (int16_t *)data_out_l);
 				dsp_pack_dac_stereo(fdata_wf_pk_r_dly, fdata_tw_r, (int16_t *)data_out_r);
