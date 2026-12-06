@@ -47,6 +47,9 @@ static float fdata_wf_r[MAX_SAMPLES], fdata_tw_r[MAX_SAMPLES];
 static uint8_t data_out_l[MAX_SAMPLES * sizeof(int16_t) * 2];
 static uint8_t data_out_r[MAX_SAMPLES * sizeof(int16_t) * 2];
 
+static uint16_t ch0_dly_compensation = 3;
+static uint16_t ch1_dly_compensation = 0;
+
 static void i2s_task_handler(void *args) {
 
 	uint32_t cpu_freq_hz = 0;
@@ -82,12 +85,13 @@ static void i2s_task_handler(void *args) {
 	dsp_init_biquad(44100.0f, 140.0f, 1.5f, -4.0f, biquad_coeffs_wf, biquad_delay_line_r);
 	
 	static audio_delay_t delay_wf_l, delay_wf_r;
-	dsp_delay_init(&delay_wf_l, 3); // Plus 1 (22uS) sample for ch0 to compensate delay between channels
-	dsp_delay_init(&delay_wf_r, 2);
-	
 	static audio_delay_t delay_tw_l, delay_tw_r;
-	dsp_delay_init(&delay_tw_l, 1); // Plus 1 (22uS) sample for ch0 to compensate delay between channels
-	dsp_delay_init(&delay_tw_r, 0);
+	
+	dsp_delay_init(&delay_wf_l, 0 + ch0_dly_compensation); // Compensation delay between channels
+	dsp_delay_init(&delay_tw_l, 0 + ch0_dly_compensation); // Compensation delay between channels
+	
+	dsp_delay_init(&delay_wf_r, 0 + ch1_dly_compensation);
+	dsp_delay_init(&delay_tw_r, 0 + ch1_dly_compensation);
 	
 	// Variables to logging delta time between I2S writes
 	uint32_t dbg_iter = 0;
@@ -132,20 +136,19 @@ static void i2s_task_handler(void *args) {
 				dsp_process_fir(&fir_lpf_r, fdata_r, fdata_wf_r);
 				dsp_process_fir(&fir_hpf_r, fdata_r, fdata_tw_r);
 				
+				dsp_process_delay(&delay_wf_l, fdata_wf_l, fdata_wf_l);
+				dsp_process_delay(&delay_tw_l, fdata_tw_l, fdata_tw_l);
+
 				dsp_process_biquad(fdata_wf_l, fdata_wf_l, biquad_delay_line_l, biquad_coeffs_wf);
 				dsp_process_biquad(fdata_wf_r, fdata_wf_r, biquad_delay_line_r, biquad_coeffs_wf);
-				
-				dsp_process_delay(&delay_wf_l, fdata_wf_l, fdata_wf_l);
-				dsp_process_delay(&delay_wf_r, fdata_wf_r, fdata_wf_r);
-				
-				dsp_process_delay(&delay_tw_l, fdata_tw_l, fdata_tw_l);
-				dsp_process_delay(&delay_tw_r, fdata_tw_r, fdata_tw_r);
 				
 				dsp_pack_dac_stereo(fdata_wf_l, fdata_tw_l, (int16_t *)data_out_l);
 				dsp_pack_dac_stereo(fdata_wf_r, fdata_tw_r, (int16_t *)data_out_r);
 				
-				// Use this pack function for play reference
-				// dsp_pack_dac_stereo(fdata_r, fdata_r, (int16_t *)data_out_r);
+				/*
+				dsp_pack_dac_stereo(fdata_l, fdata_l, (int16_t *)data_out_l);
+				dsp_pack_dac_stereo(fdata_r, fdata_r, (int16_t *)data_out_r);
+				*/
 				
 				bytes_writen_ch0 = 0;
 				bytes_writen_ch1 = 0;
