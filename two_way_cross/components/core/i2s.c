@@ -61,6 +61,10 @@ static void i2s_task_handler(void *args) {
 	size_t bytes_writen_ch0 = 0;
 	size_t bytes_writen_ch1 = 0;
 	
+	// For debug logging
+	uint32_t dbg_iter = 0;
+	const uint32_t dbg_period = 200;
+	
 	ESP_LOGI(I2S_LOG_TAG, "Task handler started.");
 	
 	// Initialize FIR coefficients
@@ -92,14 +96,7 @@ static void i2s_task_handler(void *args) {
 	
 	dsp_delay_init(&delay_wf_r, 0 + ch1_dly_compensation);
 	dsp_delay_init(&delay_tw_r, 0 + ch1_dly_compensation);
-	
-	// Variables to logging delta time between I2S writes
-	uint32_t dbg_iter = 0;
-	int64_t max_dt_ch0 = 0;
-	int64_t max_dt_ch1 = 0;
-	size_t last_item_size = 0;
-	const uint32_t dbg_period = 200;
-	// Variables to logging delta time between I2S writes END
+
 	
 	UBaseType_t stack_free = uxTaskGetStackHighWaterMark(NULL);
 	ESP_LOGI(I2S_LOG_TAG, "BtI2STask free stack min: %u bytes", (unsigned)stack_free);
@@ -149,6 +146,33 @@ static void i2s_task_handler(void *args) {
 				dsp_pack_dac_stereo(fdata_l, fdata_l, (int16_t *)data_out_l);
 				dsp_pack_dac_stereo(fdata_r, fdata_r, (int16_t *)data_out_r);
 				*/
+				
+				
+				dbg_iter++;
+				if (dbg_iter >= dbg_period) {
+					dbg_iter = 0;
+					int16_t *in_samples = (int16_t *)data;
+					int16_t *out_samples_l = (int16_t *)data_out_l;
+					size_t samples_cnt = len_bytes / sizeof(int16_t);
+
+					int32_t max_in_l = 0;
+					int32_t max_out_wf = 0;
+					int32_t max_out_tw = 0;
+
+					for (size_t i = 0; i < samples_cnt; i += 2) {
+						int32_t v_in = abs((int32_t)in_samples[i]);
+						int32_t v_wf = abs((int32_t)out_samples_l[i]);
+						int32_t v_tw = abs((int32_t)out_samples_l[i + 1]);
+
+						if (v_in > max_in_l) max_in_l = v_in;
+						if (v_wf > max_out_wf) max_out_wf = v_wf;
+						if (v_tw > max_out_tw) max_out_tw = v_tw;
+					}
+
+					ESP_LOGI(I2S_LOG_TAG, "Peak IN_L: %ld | OUT_WF: %ld | OUT_TW: %ld",
+							 max_in_l, max_out_wf, max_out_tw);
+				}
+				
 				
 				bytes_writen_ch0 = 0;
 				bytes_writen_ch1 = 0;
