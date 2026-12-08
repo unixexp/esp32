@@ -147,33 +147,6 @@ static void i2s_task_handler(void *args) {
 				dsp_pack_dac_stereo(fdata_r, fdata_r, (int16_t *)data_out_r);
 				*/
 				
-				
-				dbg_iter++;
-				if (dbg_iter >= dbg_period) {
-					dbg_iter = 0;
-					int16_t *in_samples = (int16_t *)data;
-					int16_t *out_samples_l = (int16_t *)data_out_l;
-					size_t samples_cnt = len_bytes / sizeof(int16_t);
-
-					int32_t max_in_l = 0;
-					int32_t max_out_wf = 0;
-					int32_t max_out_tw = 0;
-
-					for (size_t i = 0; i < samples_cnt; i += 2) {
-						int32_t v_in = abs((int32_t)in_samples[i]);
-						int32_t v_wf = abs((int32_t)out_samples_l[i]);
-						int32_t v_tw = abs((int32_t)out_samples_l[i + 1]);
-
-						if (v_in > max_in_l) max_in_l = v_in;
-						if (v_wf > max_out_wf) max_out_wf = v_wf;
-						if (v_tw > max_out_tw) max_out_tw = v_tw;
-					}
-
-					ESP_LOGI(I2S_LOG_TAG, "Peak IN_L: %ld | OUT_WF: %ld | OUT_TW: %ld",
-							 max_in_l, max_out_wf, max_out_tw);
-				}
-				
-				
 				bytes_writen_ch0 = 0;
 				bytes_writen_ch1 = 0;
 				
