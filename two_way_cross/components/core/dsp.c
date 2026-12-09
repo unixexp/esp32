@@ -10,7 +10,7 @@
 
 static const char *DSP_LOG_TAG = "DSP";
 
-#define DAC_OUT_HEADROOM_GAIN  0.55f
+#define DAC_OUT_HEADROOM_GAIN  0.50f
 
 // Pack channels to DAC supported format
 void dsp_pack_dac_stereo(const float *data_in_l, const float *data_in_r, int16_t *data_out) {
