@@ -10,15 +10,19 @@
 
 static const char *DSP_LOG_TAG = "DSP";
 
-// Pack channels to DAC supported format
+#define DAC_OUT_HEADROOM_GAIN  0.55f
 
+// Pack channels to DAC supported format
 void dsp_pack_dac_stereo(const float *data_in_l, const float *data_in_r, int16_t *data_out) {
 	if (data_in_l == NULL || data_in_r == NULL || data_out == NULL) {
 		return;
 	} else {
+
+		const float scale = 32768.0f * DAC_OUT_HEADROOM_GAIN;
+
 		for (size_t i = 0; i < MAX_SAMPLES; i++) {
-			float l = data_in_l[i] * 32768.0f;
-			float r = data_in_r[i] * 32768.0f;
+			float l = data_in_l[i] * scale;
+			float r = data_in_r[i] * scale;
 			
 			// int16 overload protection
 			if (l > 32767.0f) {
