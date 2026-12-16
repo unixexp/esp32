@@ -44,11 +44,13 @@ static float fdata_l[MAX_SAMPLES], fdata_r[MAX_SAMPLES];
 static float fdata_wf_l[MAX_SAMPLES], fdata_tw_l[MAX_SAMPLES];
 static float fdata_wf_r[MAX_SAMPLES], fdata_tw_r[MAX_SAMPLES];
 
-static uint8_t data_out_l[MAX_SAMPLES * sizeof(int16_t) * 2];
-static uint8_t data_out_r[MAX_SAMPLES * sizeof(int16_t) * 2];
+static uint8_t data_out_ch0[MAX_SAMPLES * sizeof(int16_t) * 2];
+static uint8_t data_out_ch1[MAX_SAMPLES * sizeof(int16_t) * 2];
 
-static uint16_t ch0_dly_compensation = 3;
-static uint16_t ch1_dly_compensation = 0;
+static uint16_t ch0_l_dly_compensation = 3;
+static uint16_t ch0_r_dly_compensation = 2;
+static uint16_t ch1_l_dly_compensation = 1;
+static uint16_t ch1_r_dly_compensation = 0;
 
 static void i2s_task_handler(void *args) {
 
@@ -91,11 +93,11 @@ static void i2s_task_handler(void *args) {
 	static audio_delay_t delay_wf_l, delay_wf_r;
 	static audio_delay_t delay_tw_l, delay_tw_r;
 	
-	dsp_delay_init(&delay_wf_l, 0 + ch0_dly_compensation); // Compensation delay between channels
-	dsp_delay_init(&delay_tw_l, 0 + ch0_dly_compensation); // Compensation delay between channels
+	dsp_delay_init(&delay_tw_l, 0 + ch0_l_dly_compensation);
+	dsp_delay_init(&delay_wf_l, 0 + ch1_l_dly_compensation);
 	
-	dsp_delay_init(&delay_wf_r, 0 + ch1_dly_compensation);
-	dsp_delay_init(&delay_tw_r, 0 + ch1_dly_compensation);
+	dsp_delay_init(&delay_tw_r, 0 + ch0_r_dly_compensation);
+	dsp_delay_init(&delay_wf_r, 0 + ch1_r_dly_compensation);
 
 	
 	UBaseType_t stack_free = uxTaskGetStackHighWaterMark(NULL);
@@ -134,13 +136,15 @@ static void i2s_task_handler(void *args) {
 				dsp_process_fir(&fir_hpf_r, fdata_r, fdata_tw_r);
 				
 				dsp_process_delay(&delay_wf_l, fdata_wf_l, fdata_wf_l);
+				dsp_process_delay(&delay_wf_r, fdata_wf_r, fdata_wf_r);
 				dsp_process_delay(&delay_tw_l, fdata_tw_l, fdata_tw_l);
+				dsp_process_delay(&delay_tw_r, fdata_tw_r, fdata_tw_r);
 
 				dsp_process_biquad(fdata_wf_l, fdata_wf_l, biquad_delay_line_l, biquad_coeffs_wf);
 				dsp_process_biquad(fdata_wf_r, fdata_wf_r, biquad_delay_line_r, biquad_coeffs_wf);
 				
-				dsp_pack_dac_stereo(fdata_wf_l, fdata_tw_l, (int16_t *)data_out_l);
-				dsp_pack_dac_stereo(fdata_wf_r, fdata_tw_r, (int16_t *)data_out_r);
+				dsp_pack_dac_stereo(fdata_tw_l, fdata_tw_r, (int16_t *)data_out_ch0);
+				dsp_pack_dac_stereo(fdata_wf_l, fdata_wf_r, (int16_t *)data_out_ch1);
 				
 				/*
 				dsp_pack_dac_stereo(fdata_l, fdata_l, (int16_t *)data_out_l);
@@ -150,8 +154,8 @@ static void i2s_task_handler(void *args) {
 				bytes_writen_ch0 = 0;
 				bytes_writen_ch1 = 0;
 				
-				i2s_channel_write(s_i2s_cb.chan0->tx_handler, data_out_l, len_bytes, &bytes_writen_ch0, portMAX_DELAY);
-				i2s_channel_write(s_i2s_cb.chan1->tx_handler, data_out_r, len_bytes, &bytes_writen_ch1, portMAX_DELAY);
+				i2s_channel_write(s_i2s_cb.chan0->tx_handler, data_out_ch0, len_bytes, &bytes_writen_ch0, portMAX_DELAY);
+				i2s_channel_write(s_i2s_cb.chan1->tx_handler, data_out_ch1, len_bytes, &bytes_writen_ch1, portMAX_DELAY);
 
 			} else {
 				vTaskDelay(pdMS_TO_TICKS(10));
