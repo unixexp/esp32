@@ -142,13 +142,13 @@ static void i2s_task_handler(void *args) {
 
 				dsp_process_biquad(fdata_wf_l, fdata_wf_l, biquad_delay_line_l, biquad_coeffs_wf);
 				dsp_process_biquad(fdata_wf_r, fdata_wf_r, biquad_delay_line_r, biquad_coeffs_wf);
-				
+
 				dsp_pack_dac_stereo(fdata_tw_l, fdata_tw_r, (int16_t *)data_out_ch0);
 				dsp_pack_dac_stereo(fdata_wf_l, fdata_wf_r, (int16_t *)data_out_ch1);
-				
+
 				/*
-				dsp_pack_dac_stereo(fdata_l, fdata_l, (int16_t *)data_out_l);
-				dsp_pack_dac_stereo(fdata_r, fdata_r, (int16_t *)data_out_r);
+				dsp_pack_dac_stereo(fdata_l, fdata_r, (int16_t *)data_out_ch0);
+				dsp_pack_dac_stereo(fdata_l, fdata_r, (int16_t *)data_out_ch1);
 				*/
 				
 				bytes_writen_ch0 = 0;
@@ -352,7 +352,7 @@ void update_i2s_config(esp_a2d_mcc_t *mcc) {
 		}
 		
 		i2s_std_clk_config_t clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(sample_rate);
-        i2s_std_slot_config_t slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, ch_count);
+        i2s_std_slot_config_t slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, ch_count);
 
         ESP_ERROR_CHECK(i2s_channel_reconfig_std_clock(s_i2s_cb.chan0->tx_handler, &clk_cfg));
         ESP_ERROR_CHECK(i2s_channel_reconfig_std_slot(s_i2s_cb.chan0->tx_handler, &slot_cfg));
@@ -392,7 +392,7 @@ void update_i2s_config(esp_a2d_mcc_t *mcc) {
 		}
 
         i2s_std_clk_config_t clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(sample_rate);
-        i2s_std_slot_config_t slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, ch_count);
+        i2s_std_slot_config_t slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, ch_count);
 
         ESP_ERROR_CHECK(i2s_channel_reconfig_std_clock(s_i2s_cb.chan0->tx_handler, &clk_cfg));
         ESP_ERROR_CHECK(i2s_channel_reconfig_std_slot(s_i2s_cb.chan0->tx_handler, &slot_cfg));
